@@ -165,12 +165,11 @@ function watchTour() {
 const tourPing = () => { try { tourChan.send({ type: 'broadcast', event: 'x', payload: {} }); } catch { } };
 const de = n => n.toLocaleString('de-DE');
 function standings() {
-  const all = [...new Set(tour.games.map(g => g.round))].sort((a, b) => a - b);
   const T = tour.teams.map(t => {
     const g = tour.games.filter(x => x.a === t.id || x.b === t.id).sort((a, b) => a.round - b.round);
     const wins = g.filter(x => x.winner === t.id).length;
     const shots = t.shots || 0;
-    return { ...t, shots, form: all.map(r => { const x = g.find(y => y.round === r); return { r, f: !x ? 'P' : !x.winner ? '' : x.winner === t.id ? 'S' : 'N' }; }), wins, pts: wins * 2 + shots / 2 };
+    return { ...t, shots, form: g.map(x => !x.winner ? '' : x.winner === t.id ? 'S' : 'N'), wins, pts: wins * 2 + shots / 2 };
   }).sort((a, b) => b.pts - a.pts || b.wins - a.wins || a.id.localeCompare(b.id));
   T.forEach((t, i) => { t.place = i && T[i - 1].pts === t.pts ? T[i - 1].place : i + 1; });
   return T;
@@ -184,12 +183,12 @@ function home() {
   const T = standings(), name = Object.fromEntries(tour.teams.map(t => [t.id, t.name])), played = tour.games.some(g => g.winner);
   const next = tour.games.find(g => !g.winner)?.round;
   const row = t => `<li><span class="place">${played || t.pts ? t.place + '.' : '–'}</span><div class="who"><b lang="de">${esc(t.name)}</b><small>${esc(t.members)}</small>
-      <span class="form" aria-label="${t.wins} Siege">${t.form.map(({ r, f }) => `<i class="${f.toLowerCase()}" title="Runde ${r}${f === 'P' ? ', Pause' : ''}">${f === 'P' ? '–' : f || r}</i>`).join('')}</span></div>
+      <span class="form" aria-label="${t.wins} Siege">${t.form.map((f, i) => `<i class="${f === 'S' ? 's' : f === 'N' ? 'n' : ''}" title="Runde ${i + 1}">${f || i + 1}</i>`).join('')}</span></div>
       <span class="total"><b>${de(t.pts)}</b>${t.shots ? `<small>davon ${de(t.shots / 2)} für ${t.shots} ${t.shots === 1 ? 'Shot' : 'Shots'}</small>` : ''}</span>${admin ? `<span class="step">Shots <button data-act="shots" data-id="${t.id}" data-v="${t.shots - 1}" ${t.shots <= 0 ? 'disabled' : ''} aria-label="Ein Shot weniger">−</button><b>${t.shots}</b><button data-act="shots" data-id="${t.id}" data-v="${t.shots + 1}" ${t.shots >= 6 ? 'disabled' : ''} aria-label="Ein Shot mehr">+</button> <button class="link" data-act="teams" data-id="${t.id}">Team ändern</button></span>` : ''}</li>`;
   const side = (g, k) => { const id = g[k], c = !g.winner ? '' : g.winner === id ? 'won' : 'lost', inner = `<span lang="de">${esc(name[id])}</span>${c === 'won' ? '<em>Sieg</em>' : ''}`;
     return admin ? `<button class="side ${c}" data-act="result" data-g="${g.id}" data-t="${id}" aria-pressed="${c === 'won'}">${inner}</button>` : `<div class="side ${c}">${inner}</div>`; };
-  const rounds = [...new Set(tour.games.map(g => g.round))].map(r => { const G = tour.games.filter(g => g.round === r), off = tour.teams.filter(t => !G.some(g => g.a === t.id || g.b === t.id));
-    return `<section class="round"><h3>${r}. Runde <span>${esc(G[0].at)} Uhr</span>${r === next ? '<mark>Als Nächstes</mark>' : ''}</h3>${G.map(g => `<div class="duel"><p>${esc(g.station)}</p>${side(g, 'a')}<span class="vs">gegen</span>${side(g, 'b')}</div>`).join('')}${off.length ? `<p class="off">Pause: <span lang="de">${off.map(t => esc(t.name)).join(', ')}</span></p>` : ''}</section>`; }).join('');
+  const rounds = [...new Set(tour.games.map(g => g.round))].map(r => { const G = tour.games.filter(g => g.round === r);
+    return `<section class="round"><h3>${r}. Runde <span>${esc(G[0].at)} Uhr</span>${r === next ? '<mark>Als Nächstes</mark>' : ''}</h3>${G.map(g => `<div class="duel"><p>${esc(g.station)}</p>${side(g, 'a')}<span class="vs">gegen</span>${side(g, 'b')}</div>`).join('')}</section>`; }).join('');
   return `${head}${play}${admin ? '<p class="adminbar">Spielleitung ist an. Tippt im Spielplan auf das Siegerteam, noch einmal tippen löscht den Eintrag.</p>' : ''}
     <div class="tour ${admin ? 'isadmin' : ''}"><section class="panel"><h2>Teams und Tabelle</h2><ol class="table">${T.map(row).join('')}</ol><p class="rule">Sieg 2 Punkte, Niederlage 0, jeder Shot 0,5 Extrapunkte (höchstens 3 pro Team). Bei Gleichstand teilen sich Teams den Platz.</p></section>
     <section class="panel"><h2>Spielplan</h2>${rounds}</section></div>${foot}`;
